@@ -192,7 +192,7 @@ def parse_duration(duration_str: str) -> timedelta:
 
 
 def convert_ras_hdf_string(
-    value: str,
+    value: bytes,
 ) -> Union[bool, datetime, List[datetime], timedelta, str]:
     """Convert a string value from an HEC-RAS HDF file into a Python object.
 
@@ -206,7 +206,7 @@ def convert_ras_hdf_string(
 
     Parameters
     ----------
-        value (str): The string value to be converted.
+        value (bytes): The byte string to be converted.
 
     Returns
     -------
@@ -250,7 +250,7 @@ def convert_ras_hdf_string(
 
 def convert_ras_hdf_value(
     value: Any,
-) -> Union[None, bool, str, List[str], int, float, List[int], List[float]]:
+) -> Union[None, bool, str, int, float, datetime, timedelta, List[Any]]:
     """Convert a value from a HEC-RAS HDF file into a Python object.
 
     This function handles several specific types:
@@ -299,7 +299,7 @@ def convert_ras_hdf_value(
         return str(value)
 
 
-def hdf5_attrs_to_dict(attrs: dict, prefix: str = None) -> dict:
+def hdf5_attrs_to_dict(attrs: dict, prefix: Optional[str] = None) -> dict:
     """
     Convert a dictionary of attributes from an HDF5 file into a Python dictionary.
 
@@ -477,7 +477,7 @@ def copy_lines_parallel(
     """
     # Offset lines to the left
     left = lines.copy()
-    offset_ft = offset_ft.astype(float)
+    offset_ft = np.asarray(offset_ft, dtype=float)
     left.geometry = lines.buffer(
         offset_ft, cap_style="flat", single_sided=True, resolution=3
     ).boundary

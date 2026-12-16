@@ -54,6 +54,10 @@ jobs:
         ruff check
         ruff format --check
 
+    - name: Type check (mypy)
+      run: |
+        mypy
+
     - name: Run tests with coverage
       run: |
         pytest --cov=src --cov-report term-missing

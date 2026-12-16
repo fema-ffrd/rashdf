@@ -229,3 +229,20 @@ def test_copy_lines_parallel():
         None, allow_override=True
     )
     _assert_geodataframes_close(copied, expected, tol=1e-3)
+
+
+def test_copy_lines_parallel_scalar_offset():
+    # offset_ft is typed Union[np.ndarray, float]; a single float should work
+    # and give the same lines as the same offset repeated in an array.
+    gdf = gpd.GeoDataFrame(
+        {
+            "id": [1, 2],
+            "geometry": [
+                LineString([(0, 0), (5, 5), (10, 10)]),
+                LineString([(20, 20), (30, 30), (40, 40), (50, 50)]),
+            ],
+        },
+    )
+    from_scalar = utils.copy_lines_parallel(gdf, 2.0)
+    from_array = utils.copy_lines_parallel(gdf, np.array([2.0, 2.0]))
+    _assert_geodataframes_close(from_scalar, from_array, tol=1e-9)

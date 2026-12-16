@@ -25,6 +25,7 @@ dependencies = [
 dev = [
     "pre-commit",
     "ruff",
+    "mypy",
     "pytest",
     "pytest-cov",
     "kerchunk>=0.2.9",
@@ -57,3 +58,8 @@ convention = "numpy"
 [tool.ruff.lint.per-file-ignores]
 "tests/**" = ["D"]
 "docs/**" = ["D"]
+
+[tool.mypy]
+files = ["src"]
+# h5py, geopandas, shapely, fiona, pyogrio, fsspec and kerchunk don't ship type hints
+ignore_missing_imports = true
