@@ -81,7 +81,7 @@ def fiona_supported_drivers() -> List[str]:
     return sorted(drivers)
 
 
-def parse_args(args: str) -> argparse.Namespace:
+def parse_args(args: List[str]) -> argparse.Namespace:
     """Parse command-line arguments."""
     parser = argparse.ArgumentParser(description="Extract data from HEC-RAS HDF files.")
     parser.add_argument(
@@ -137,8 +137,7 @@ def parse_args(args: str) -> argparse.Namespace:
                 " passed to the corresponding GeoPandas output method."
             ),
         )
-    args = parser.parse_args(args)
-    return args
+    return parser.parse_args(args)
 
 
 def _print_requested_drivers(args: argparse.Namespace) -> bool:
@@ -199,7 +198,7 @@ def _write_to_file(gdf: GeoDataFrame, args: argparse.Namespace, kwargs: dict):
 def export(args: argparse.Namespace) -> Optional[str]:
     """Act on parsed arguments to extract data from HEC-RAS HDF files."""
     if _print_requested_drivers(args):
-        return
+        return None
 
     geom_hdf = _load_hdf_class(args)
     func = getattr(geom_hdf, args.func)
@@ -211,11 +210,12 @@ def export(args: argparse.Namespace) -> Optional[str]:
         return _print_stdout_geojson(gdf, kwargs)
     elif args.parquet:
         gdf.to_parquet(args.output_file, **kwargs)
-        return
+        return None
     elif args.feather:
         gdf.to_feather(args.output_file, **kwargs)
-        return
+        return None
     _write_to_file(gdf, args, kwargs)
+    return None
 
 
 def main():

@@ -16,7 +16,7 @@ from shapely import (
     polygonize_full,
 )
 
-from typing import Dict, List, Optional, Union
+from typing import Any, Dict, List, Optional, Union, cast
 from warnings import warn
 from pathlib import Path
 
@@ -94,7 +94,7 @@ class RasGeomHdf(RasHdf):
         if self.FLOW_AREA_2D_PATH not in self:
             return []
         return [
-            convert_ras_hdf_string(n)
+            cast(str, convert_ras_hdf_string(n))
             for n in self[f"{self.FLOW_AREA_2D_PATH}/Attributes"][()]["Name"]
         ]
 
@@ -138,7 +138,11 @@ class RasGeomHdf(RasHdf):
 
         face_gdf = self.mesh_cell_faces()
 
-        cell_dict = {"mesh_name": [], "cell_id": [], "geometry": []}
+        cell_dict: Dict[str, List[Any]] = {
+            "mesh_name": [],
+            "cell_id": [],
+            "geometry": [],
+        }
         for i, mesh_name in enumerate(mesh_area_names):
             cell_cnt = self[f"{self.FLOW_AREA_2D_PATH}/Cell Info"][()][i][1]
             cell_ids = list(range(cell_cnt))
@@ -197,7 +201,11 @@ class RasGeomHdf(RasHdf):
         mesh_area_names = self.mesh_area_names()
         if not mesh_area_names:
             return GeoDataFrame()
-        pnt_dict = {"mesh_name": [], "cell_id": [], "geometry": []}
+        pnt_dict: Dict[str, List[Any]] = {
+            "mesh_name": [],
+            "cell_id": [],
+            "geometry": [],
+        }
         for i, mesh_name in enumerate(mesh_area_names):
             starting_row, count = self[f"{self.FLOW_AREA_2D_PATH}/Cell Info"][()][i]
             cell_pnt_coords = self[f"{self.FLOW_AREA_2D_PATH}/Cell Points"][()][
@@ -223,7 +231,11 @@ class RasGeomHdf(RasHdf):
         mesh_area_names = self.mesh_area_names()
         if not mesh_area_names:
             return GeoDataFrame()
-        face_dict = {"mesh_name": [], "face_id": [], "geometry": []}
+        face_dict: Dict[str, List[Any]] = {
+            "mesh_name": [],
+            "face_id": [],
+            "geometry": [],
+        }
         for mesh_name in mesh_area_names:
             facepoints_index = self[
                 f"{self.FLOW_AREA_2D_PATH}/{mesh_name}/Faces FacePoint Indexes"
@@ -284,6 +296,8 @@ class RasGeomHdf(RasHdf):
         try:
             d2_flow_area = get_first_hdf_group(self.get(self.FLOW_AREA_2D_PATH))
         except AttributeError:
+            d2_flow_area = None
+        if d2_flow_area is None:
             raise AttributeError(
                 f"Unable to get 2D Flow Area; {self.FLOW_AREA_2D_PATH} group not found in HDF5 file."
             )

@@ -288,3 +288,17 @@ def test_generate_bridge_xs_lines():
 def test_generate_bridge_xs_lines_not_found():
     with RasGeomHdf(MUNCIE_G05) as ghdf:
         assert ghdf.generate_bridge_xs_lines().empty
+
+
+def test_get_geom_2d_flow_area_attrs_no_flow_area(tmp_path):
+    # The 2D Flow Areas group exists but holds no flow area group.
+    test_hdf = tmp_path / "test.hdf"
+    with h5py.File(test_hdf, "w") as f:
+        f.create_group(RasGeomHdf.FLOW_AREA_2D_PATH)
+    ras_hdf = RasGeomHdf(test_hdf)
+
+    with pytest.raises(
+        AttributeError,
+        match=f"Unable to get 2D Flow Area; {RasGeomHdf.FLOW_AREA_2D_PATH} group not found in HDF5 file.",
+    ):
+        ras_hdf.get_geom_2d_flow_area_attrs()

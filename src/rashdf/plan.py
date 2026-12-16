@@ -19,7 +19,7 @@ import xarray as xr
 
 from datetime import datetime
 from enum import Enum
-from typing import Dict, List, Optional, Tuple, Union, Sequence
+from typing import Any, Dict, List, Optional, Tuple, Union, Sequence, cast
 
 # Shared constant
 WATER_SURFACE = "Water Surface"
@@ -302,10 +302,10 @@ class RasPlanHdf(RasGeomHdf):
         self,
         mesh_name: str,
         var: SummaryOutputVar,
-        time_unit: str = None,
+        time_unit: Optional[str] = None,
         round_to: str = "0.1 s",
-    ) -> np.ndarray[np.datetime64]:
-        """Return an array of times for min/max summary output data.
+    ) -> List[datetime]:
+        """Return a list of times for min/max summary output data.
 
         Parameters
         ----------
@@ -321,8 +321,8 @@ class RasPlanHdf(RasGeomHdf):
 
         Returns
         -------
-        np.ndarray[np.datetime64]
-            An array of times for the maximum water surface elevation data.
+        List[datetime]
+            A list of times for the maximum water surface elevation data.
         """
         start_time = self._simulation_start_time()
         max_ws_group = self._mesh_summary_output_group(mesh_name, var)
@@ -719,7 +719,7 @@ class RasPlanHdf(RasGeomHdf):
         self,
         geom_func: str,
         cells_or_faces: str = "cells",
-        include_output: Union[bool, List[SummaryOutputVar]] = True,
+        include_output: Union[bool, List[SummaryOutputVar], List[str]] = True,
         round_to: str = "0.1 s",
         datetime_to_str: bool = False,
     ) -> GeoDataFrame:
@@ -1093,9 +1093,9 @@ class RasPlanHdf(RasGeomHdf):
             if group is None:
                 continue
             try:
-                import dask.array as da
+                import dask.array as dask_array
 
-                values = da.from_array(group, chunks=group.chunks)
+                values = dask_array.from_array(group, chunks=group.chunks)
             except ImportError:
                 values = group[:]
             units = group.attrs["Units"].decode("utf-8")
@@ -1147,9 +1147,9 @@ class RasPlanHdf(RasGeomHdf):
         columns = [c.decode("utf-8") for c in dataset.attrs["Columns"]]
         ds = xr.Dataset()
         try:
-            import dask.array as da
+            import dask.array as dask_array
 
-            values = da.from_array(dataset, chunks=dataset.chunks)
+            values = dask_array.from_array(dataset, chunks=dataset.chunks)
         except ImportError:
             values = dataset[:]
         for i, col in enumerate(columns):
@@ -1236,7 +1236,7 @@ class RasPlanHdf(RasGeomHdf):
         }
 
         for var in ds.data_vars:
-            abbrev = "q" if var.lower() == "flow" else "ws"
+            abbrev = "q" if str(var).lower() == "flow" else "ws"
             summary[f"max_{abbrev}"] = ds[var].max(dim="time").values
             summary[f"max_{abbrev}_time"] = (
                 ds[var].time[ds[var].argmax(dim="time")].values
@@ -1318,8 +1318,7 @@ class RasPlanHdf(RasGeomHdf):
                 da = da.expand_dims({f"{ref_type}_name": [site_name]})
                 das[site_name] = da
         # join="outer" is the pre-xarray-2026 default
-        das = xr.concat([das[site] for site in das.keys()], dim="time", join="outer")
-        return das
+        return xr.concat([das[site] for site in das.keys()], dim="time", join="outer")
 
     def reference_points_timeseries_output(self) -> xr.Dataset:
         """Return timeseries output data for reference points from a HEC-RAS HDF plan file.
@@ -1724,7 +1723,8 @@ class RasPlanHdf(RasGeomHdf):
         # metadata (see https://github.com/fsspec/kerchunk/issues/235). Can remove this
         # if kerchunk ever adds zarr v3 reference support.
         ds.to_zarr(zarr_tmp, mode="w", compute=False, encoding=encoding, zarr_format=2)
-        zarr_meta = {"version": 1, "refs": {}}
+        zarr_refs: Dict[str, Any] = {}
+        zarr_meta = {"version": 1, "refs": zarr_refs}
         # Loop through the in-memory Zarr store, decode the data to strings,
         # and add it to the final metadata dictionary.
         for key, value in zarr_tmp._store_dict.items():
@@ -1734,8 +1734,8 @@ class RasPlanHdf(RasGeomHdf):
                 value_str = raw.decode("utf-8")
             except UnicodeDecodeError:
                 value_str = "base64:" + base64.b64encode(raw).decode("utf-8")
-            zarr_meta["refs"][key] = value_str
-        zarr_meta["refs"].update(chunk_meta)
+            zarr_refs[key] = value_str
+        zarr_refs.update(chunk_meta)
         return zarr_meta
 
     def zmeta_mesh_cells_timeseries_output(self, mesh_name: str) -> Dict:
@@ -1966,7 +1966,7 @@ class RasPlanHdf(RasGeomHdf):
         import rioxarray
 
         precip_group = self[self.PRECIP_PATH]
-        precip_values: h5py.Dataset = precip_group["Values"]
+        precip_dataset: h5py.Dataset = precip_group["Values"]
         if timestamps is None:
             ds_timestamps: h5py.Dataset = precip_group["Timestamp"]
             timestamps = pd.Series(ds_timestamps.asstr()[:]).map(parse_ras_datetime)
@@ -1978,12 +1978,19 @@ class RasPlanHdf(RasGeomHdf):
         top = precip_attrs.get("Raster Top")
         left = precip_attrs.get("Raster Left")
         cell_size = precip_attrs.get("Raster Cellsize")
-        if not all([rows, cols, top, left, cell_size]):
+        if (
+            rows is None
+            or cols is None
+            or top is None
+            or left is None
+            or cell_size is None
+            or not all([rows, cols, top, left, cell_size])
+        ):
             raise RasPlanHdfError(
                 "Precipitation raster metadata is missing or incomplete."
             )
 
-        precip_values: np.ndarray = precip_values[:]
+        precip_values: np.ndarray = precip_dataset[:]
         precip_values = precip_values.reshape(precip_values.shape[0], rows, cols)
         x_coords = left + np.arange(cols) * cell_size + cell_size / 2
         y_coords = top - np.arange(rows) * cell_size - cell_size / 2
@@ -2001,5 +2008,4 @@ class RasPlanHdf(RasGeomHdf):
                 "hdf_path": f"{self.PRECIP_PATH}/Values",
             },
         )
-        precip = precip.rio.write_crs(crs)
-        return precip
+        return cast(xr.DataArray, precip.rio.write_crs(crs))
