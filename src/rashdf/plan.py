@@ -969,8 +969,25 @@ class RasPlanHdf(RasGeomHdf):
         return f"{self.UNSTEADY_TIME_SERIES_PATH}/2D Flow Areas/{mesh_name}/{var_name}"
 
     def _mesh_timeseries_outputs(
-        self, mesh_name: str, vars: List[TimeSeriesOutputVar], truncate: bool = True
+        self,
+        mesh_name: str,
+        vars: List[TimeSeriesOutputVar],
+        truncate: bool = True,
+        required: Optional[Sequence[Union[str, TimeSeriesOutputVar]]] = None,
     ) -> xr.Dataset:
+        if required:
+            missing = [
+                var.value
+                for var in map(TimeSeriesOutputVar, required)
+                if var not in vars
+                or self.get(self._mesh_timeseries_output_path(mesh_name, var.value))
+                is None
+            ]
+            if missing:
+                raise RasPlanHdfError(
+                    f"Required time series output not found for 2D flow area"
+                    f" '{mesh_name}': {', '.join(missing)}"
+                )
         datasets = {}
         for var in vars:
             var_path = f"{self.UNSTEADY_TIME_SERIES_PATH}/2D Flow Areas/{mesh_name}/{var.value}"
@@ -981,20 +998,31 @@ class RasPlanHdf(RasGeomHdf):
         ds = xr.Dataset(datasets, attrs={"mesh_name": mesh_name})
         return ds
 
-    def mesh_cells_timeseries_output(self, mesh_name: str) -> xr.Dataset:
+    def mesh_cells_timeseries_output(
+        self,
+        mesh_name: str,
+        required: Optional[Sequence[Union[str, TimeSeriesOutputVar]]] = None,
+    ) -> xr.Dataset:
         """Return the time series output data for cells in a 2D flow area mesh.
+
+        Variables the plan didn't write are left out of the Dataset.
 
         Parameters
         ----------
         mesh_name : str
             The name of the 2D flow area mesh.
+        required : list of TimeSeriesOutputVar or str, optional
+            Variables that must be in the output. If any is missing, a
+            RasPlanHdfError naming them is raised before any data is read.
 
         Returns
         -------
         xr.Dataset
             An xarray Dataset with DataArrays for each time series output variable.
         """
-        ds = self._mesh_timeseries_outputs(mesh_name, TIME_SERIES_OUTPUT_VARS_CELLS)
+        ds = self._mesh_timeseries_outputs(
+            mesh_name, TIME_SERIES_OUTPUT_VARS_CELLS, required=required
+        )
         return ds
 
     @deprecated
@@ -1015,20 +1043,31 @@ class RasPlanHdf(RasGeomHdf):
         """
         return self.mesh_cells_timeseries_output(mesh_name)
 
-    def mesh_faces_timeseries_output(self, mesh_name: str) -> xr.Dataset:
+    def mesh_faces_timeseries_output(
+        self,
+        mesh_name: str,
+        required: Optional[Sequence[Union[str, TimeSeriesOutputVar]]] = None,
+    ) -> xr.Dataset:
         """Return the time series output data for faces in a 2D flow area mesh.
+
+        Variables the plan didn't write are left out of the Dataset.
 
         Parameters
         ----------
         mesh_name : str
             The name of the 2D flow area mesh.
+        required : list of TimeSeriesOutputVar or str, optional
+            Variables that must be in the output. If any is missing, a
+            RasPlanHdfError naming them is raised before any data is read.
 
         Returns
         -------
         xr.Dataset
             An xarray Dataset with DataArrays for each time series output variable.
         """
-        ds = self._mesh_timeseries_outputs(mesh_name, TIME_SERIES_OUTPUT_VARS_FACES)
+        ds = self._mesh_timeseries_outputs(
+            mesh_name, TIME_SERIES_OUTPUT_VARS_FACES, required=required
+        )
         return ds
 
     @deprecated
