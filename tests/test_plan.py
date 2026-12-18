@@ -237,6 +237,31 @@ def test_mesh_cells_timeseries_output():
         assert_frame_equal(df, valid_df)
 
 
+def test_mesh_timeseries_output_required():
+    with RasPlanHdf(BALD_EAGLE_P18_TIMESERIES) as plan_hdf:
+        ds = plan_hdf.mesh_cells_timeseries_output(
+            "BaldEagleCr", required=[TimeSeriesOutputVar.WATER_SURFACE]
+        )
+        assert "Water Surface" in ds
+        ds = plan_hdf.mesh_faces_timeseries_output(
+            "BaldEagleCr", required=["Face Velocity"]
+        )
+        assert "Face Velocity" in ds
+        with pytest.raises(RasPlanHdfError, match="Cell Courant, Cell Volume"):
+            plan_hdf.mesh_cells_timeseries_output(
+                "BaldEagleCr",
+                required=[
+                    TimeSeriesOutputVar.WATER_SURFACE,
+                    TimeSeriesOutputVar.CELL_COURANT,
+                    TimeSeriesOutputVar.CELL_VOLUME,
+                ],
+            )
+        with pytest.raises(RasPlanHdfError, match="Face Water Surface"):
+            plan_hdf.mesh_faces_timeseries_output(
+                "BaldEagleCr", required=[TimeSeriesOutputVar.FACE_WATER_SURFACE]
+            )
+
+
 def test_mesh_timeseries_output_cells():
     with pytest.warns(DeprecationWarning):
         with RasPlanHdf(BALD_EAGLE_P18_TIMESERIES) as plan_hdf:
